@@ -650,7 +650,7 @@ int main()
     const franka::RobotState initial_state = robot.readOnce();
     {
       std::lock_guard<std::mutex> lock(publish_state_mutex);
-      shared_follower_data.pos = initial_state.theta;
+      shared_follower_data.pos = initial_state.q;
       shared_follower_data.vel.fill(0.0);
       shared_follower_data.trq = initial_state.tau_J;
       shared_follower_data.ext_trq = initial_state.tau_ext_hat_filtered;
@@ -668,7 +668,7 @@ int main()
     std::array<double, kJointCount> dob_lpf_output{};
     std::array<bool, kJointCount> dob_initialized{};
 
-    std::array<double, kJointCount> previous_position = initial_state.theta;
+    std::array<double, kJointCount> previous_position = initial_state.q;
     std::array<double, kJointCount> differentiated_velocity{};
     bool differentiator_initialized = false;
 
@@ -690,7 +690,7 @@ int main()
       // velocity estimate
       if (!differentiator_initialized)
       {
-        previous_position = robot_state.theta;
+        previous_position = robot_state.q;
         differentiated_velocity.fill(0.0);
         differentiator_initialized = true;
       }
@@ -698,15 +698,15 @@ int main()
       {
         for (std::size_t i = 0; i < kJointCount; ++i)
         {
-          differentiated_velocity[i] = (robot_state.theta[i] - previous_position[i]) / dt;
-          previous_position[i] = robot_state.theta[i];
+          differentiated_velocity[i] = (robot_state.q[i] - previous_position[i]) / dt;
+          previous_position[i] = robot_state.q[i];
         }
       }
 
       if (publish_state_mutex.try_lock())
       {
-        shared_follower_data.pos = robot_state.theta;
-        shared_follower_data.vel = differentiated_velocity;
+        shared_follower_data.pos = robot_state.q;
+        shared_follower_data.vel = robot_state.dq;
         shared_follower_data.trq = robot_state.tau_J;
         shared_follower_data.ext_trq = robot_state.tau_ext_hat_filtered;
         shared_follower_data.trq_der = robot_state.dtau_J;
@@ -741,13 +741,13 @@ int main()
       for (std::size_t i = 0; i < kJointCount; ++i)
       {
         const double position_error =
-            robot_state.theta[i] - cached_leader_data.pos[i];
+            robot_state.q[i] - cached_leader_data.pos[i];
         const double velocity_error =
-            differentiated_velocity[i] - cached_leader_data.vel[i];
+            robot_state.dq[i] - cached_leader_data.vel[i];
 
 #ifdef TELEOP_BILATERAL
 
-        const double velocity_sum = differentiated_velocity[i] + cached_leader_data.vel[i];
+        const double velocity_sum = robot_state.dq[i] + cached_leader_data.vel[i];
 
         const double external_torque_sum = robot_state.tau_ext_hat_filtered[i] + cached_leader_data.ext_trq[i];
 
@@ -761,7 +761,7 @@ int main()
 
         const double nominal_torque = nominal_inertia * desired_acceleration[i] + coriolis_torques[i];
 
-        const double omega = differentiated_velocity[i];
+        const double omega = robot_state.dq[i];
 
         if (!dob_initialized[i])
         {
