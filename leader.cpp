@@ -866,7 +866,7 @@ int main()
     const franka::RobotState initial_state = robot.readOnce();
     {
       std::lock_guard<std::mutex> lock(publish_state_mutex);
-      shared_leader_data.pos = initial_state.theta;
+      shared_leader_data.pos = initial_state.q;
       shared_leader_data.vel.fill(0.0);
       shared_leader_data.trq = initial_state.tau_J;
       shared_leader_data.ext_trq = initial_state.tau_ext_hat_filtered;
@@ -886,7 +886,7 @@ int main()
     std::array<bool, kJointCount> dob_initialized{};
 
     // Persistent state for velocity obtained by differentiating joint position.
-    std::array<double, kJointCount> previous_position = initial_state.theta;
+    std::array<double, kJointCount> previous_position = initial_state.q;
     std::array<double, kJointCount> differentiated_velocity{};
     bool differentiator_initialized = false;
 
@@ -908,10 +908,10 @@ int main()
               ? measured_dt
               : 0.001;
 
-      // Backward-difference velocity estimate from motor-side position theta.
+      // Backward-difference velocity estimate from joint position.
       if (!differentiator_initialized)
       {
-        previous_position = robot_state.theta;
+        previous_position = robot_state.q;
         differentiated_velocity.fill(0.0);
         differentiator_initialized = true;
       }
@@ -920,16 +920,16 @@ int main()
         for (std::size_t i = 0; i < kJointCount; ++i)
         {
           differentiated_velocity[i] =
-              (robot_state.theta[i] - previous_position[i]) / dt;
-          previous_position[i] = robot_state.theta[i];
+              (robot_state.q[i] - previous_position[i]) / dt;
+          previous_position[i] = robot_state.q[i];
         }
       }
 
       // Never block the 1 kHz callback on a publisher thread.
       if (publish_state_mutex.try_lock())
       {
-        shared_leader_data.pos = robot_state.theta;
-        shared_leader_data.vel = differentiated_velocity;
+        shared_leader_data.pos = robot_state.q;
+        shared_leader_data.vel = robot_state.dq;
         shared_leader_data.trq = robot_state.tau_J;
         shared_leader_data.ext_trq = robot_state.tau_ext_hat_filtered;
         shared_leader_data.trq_der = robot_state.dtau_J;
@@ -972,12 +972,12 @@ int main()
 
 #ifdef TELEOP_BILATERAL
 
-        position_error[i] = robot_state.theta[i] - cached_follower_data.pos[i];
+        position_error[i] = robot_state.q[i] - cached_follower_data.pos[i];
 
-        velocity_error[i] = differentiated_velocity[i] - cached_follower_data.vel[i];
+        velocity_error[i] = robot_state.dq[i] - cached_follower_data.vel[i];
 
         const double velocity_sum =
-            differentiated_velocity[i] + cached_follower_data.vel[i];
+            robot_state.dq[i] + cached_follower_data.vel[i];
 
         const double external_torque_sum =
             robot_state.tau_ext_hat_filtered[i] +
@@ -998,7 +998,7 @@ int main()
 
         const double nominal_torque = nominal_inertia * desired_acceleration[i] + coriolis_torques[i];
 
-        const double omega = differentiated_velocity[i];
+        const double omega = robot_state.dq[i];
 
         if (!dob_initialized[i])
         {
@@ -1049,8 +1049,8 @@ int main()
             sub_connected.load(std::memory_order_relaxed);
 
         // Leader
-        sample.leader_pos = robot_state.theta;
-        sample.leader_vel = differentiated_velocity;
+        sample.leader_pos = robot_state.q;
+        sample.leader_vel = robot_state.dq;
         sample.leader_ext_trq = robot_state.tau_ext_hat_filtered;
         sample.leader_trq = robot_state.tau_J;
 
