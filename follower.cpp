@@ -669,7 +669,6 @@ int main()
     std::array<bool, kJointCount> dob_initialized{};
 
     std::array<double, kJointCount> previous_position = initial_state.q;
-    std::array<double, kJointCount> differentiated_velocity{};
     bool differentiator_initialized = false;
 
     const auto torque_callback = [&](const franka::RobotState &robot_state, franka::Duration period) -> franka::Torques
@@ -691,14 +690,12 @@ int main()
       if (!differentiator_initialized)
       {
         previous_position = robot_state.q;
-        differentiated_velocity.fill(0.0);
         differentiator_initialized = true;
       }
       else
       {
         for (std::size_t i = 0; i < kJointCount; ++i)
         {
-          differentiated_velocity[i] = (robot_state.q[i] - previous_position[i]) / dt;
           previous_position[i] = robot_state.q[i];
         }
       }
