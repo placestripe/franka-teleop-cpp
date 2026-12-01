@@ -676,7 +676,7 @@ int main()
         const franka::Model model = robot.loadModel();
 
         const std::array<double, kJointCount> home_position = {0.0, -0.78539816, 0.0, -2.35619449, 0.0, 1.57079633, 0.78539816};
-        MotionGenerator motion_generator(0.5, home_position);
+        MotionGenerator motion_generator(0.20, home_position);
         robot.control(motion_generator);
 
         robot.setCollisionBehavior(
