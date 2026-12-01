@@ -24,7 +24,7 @@ global:
   C_f: [0.4, 0.4, 0.4, 0.4, 120.0, 100.0, 400.0]
   
 disturbance_observer:
-  g_dob: 500.0
+  g_dob: 50.0
   dob_gain: 1.0
   max_dob_torque: 100.0
   T: 0.001
