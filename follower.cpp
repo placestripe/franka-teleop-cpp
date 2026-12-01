@@ -710,6 +710,7 @@ int main()
       }
 
       std::array<double, kJointCount> command_torques{};
+      std::array<double, kJointCount> previous_torques{};
 
       if (!sub_connected.load(std::memory_order_acquire))
       {
@@ -773,7 +774,7 @@ int main()
 
         tau_dis_hat = std::clamp(tau_dis_hat, -max_dob_torque, max_dob_torque);
 
-        command_torques[i] = nominal_torque + dob_gain * tau_dis_hat;
+        command_torques[i] = previous_torques[i] + dob_gain * tau_dis_hat;
 
         dob_lpf_output[i] = lpf_output;
 
@@ -793,6 +794,9 @@ int main()
       const std::array<double, kJointCount> rate_limited_torques =
           franka::limitRate(franka::kMaxTorqueRate, command_torques,
                             robot_state.tau_J_d);
+
+      previous_torques = command_torques;
+      
       return rate_limited_torques;
     };
 
