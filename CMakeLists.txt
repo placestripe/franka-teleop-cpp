@@ -132,3 +132,15 @@ target_link_libraries(follower_bilateral
     CapnProto::kj
     yaml-cpp
 )
+
+# Homing executable
+add_executable(homing
+    homing.cpp
+)
+
+target_link_libraries(homing
+    utils
+    Franka::Franka
+    yaml-cpp
+    pthread
+)
