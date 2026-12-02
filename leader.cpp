@@ -1003,7 +1003,7 @@ int main()
           dob_initialized[i] = true;
         }
 
-        const double dob_input = nominal_torque + nominal_inertia * g_dob * omega;
+        const double dob_input = previous_torques[i] + nominal_inertia * g_dob * omega;
 
         const double lpf_output = (1.0 / (g_dob * dt + 1.0)) * (dob_lpf_output[i] + g_dob * dt * dob_input);
 
@@ -1011,7 +1011,7 @@ int main()
 
         tau_dis_hat = std::clamp(tau_dis_hat, -max_dob_torque, max_dob_torque);
 
-        command_torques[i] = previous_torques[i] + dob_gain * tau_dis_hat;
+        command_torques[i] = nominal_torque + dob_gain * tau_dis_hat;
 
         dob_lpf_output[i] = lpf_output;
 
