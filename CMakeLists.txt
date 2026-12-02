@@ -136,5 +136,6 @@ add_executable(homing
 target_link_libraries(homing
     utils
     Franka::Franka
+    yaml-cpp
     pthread
 )
